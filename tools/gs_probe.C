@@ -7,8 +7,10 @@
 #include "gs_minimal_opt.H"
 #include "gs_m7.H"
 #include "gs_m74d.H"
+#include "gs_unroll2.H"
 #include "gs_m8.H"
 #include "gs_avx512.H"
+#include "gs_scatter_s4c.H"
 #include "gs_m8wide.H"
 #include <cstring>
 
@@ -20,6 +22,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -213,6 +216,186 @@ try
         (std::string(pmuSelection) == "OptimizedMinimalReload4MaskedScatterBasic" ||
          std::string(pmuSelection) == "OptimizedMinimalReload4MaskedScatterShared"))
         experimental = pmuSelection;
+    if (experimental && (std::string(experimental) == "Original-U2" ||
+                         std::string(experimental) == "M6.4d-U2")) {
+        const std::string selected(experimental);
+        gsExperiment::MinimalOptData data(ldu);
+        gsExperiment::U2PairData pairData(ldu);
+        std::cout << "u2_pair_preparation," << pairData.preprocessingMs << '\n';
+        const auto run = [&](scalarField& psi, int count) {
+            if (selected == "Original-U2")
+                gsExperiment::originalGaussSeidelU2(psi,ldu,source,count,data,pairData);
+            else
+                gsExperiment::minimal4M64dU2(psi,ldu,source,count,data,pairData);
+        };
+        scalarField result(output.nCells,0.0);
+        run(result,1);
+        check(std::memcmp(result.data(),reference.data(),reference.size()*sizeof(double))==0,
+              "U2 one-sweep result differs bitwise from OriginalGS");
+        run(result,191);
+        check(std::memcmp(result.data(),converged.data(),converged.size()*sizeof(double))==0,
+              "U2 192-sweep result differs bitwise from OriginalGS");
+        std::cout << selected << "_validation,bitwise_one_and_192_passed,"
+                  << data.terminalRow << '\n';
+        if (std::getenv("MESH_GS_VALIDATE_ONLY")) return 0;
+        const auto* ctl=std::getenv("MESH_PMU_CONTROL");
+        const auto* ackPath=std::getenv("MESH_PMU_ACK");
+        if (ctl && ackPath) {
+            PerfControl perf(ctl,ackPath);
+            measure(selected,1,source,run,sweeps,repetitions,loadMs,&perf);
+        } else measure(selected,1,source,run,sweeps,repetitions,loadMs);
+        return 0;
+    }
+    if (experimental && std::string(experimental) == "M6.4d-SU2") {
+        gsExperiment::MinimalOptData data(ldu);
+        gsExperiment::SU2PairData pairData(ldu,data.terminalRow);
+        std::cout << "su2_pair_stats," << (ldu.nCells()/2) << ','
+                  << pairData.eligiblePairs << ',' << pairData.rejectedPairs << ','
+                  << pairData.directBPrimeRejects << ','
+                  << pairData.directPsiRejects << ','
+                  << pairData.sharedScatterRejects << ','
+                  << pairData.terminalRejects << ','
+                  << pairData.interleavedFaces << ','
+                  << pairData.scalarTailFaces << ','
+                  << pairData.fallbackFaces << ','
+                  << (ldu.nFaces() ? 100.0*pairData.interleavedFaces/ldu.nFaces() : 0.0)
+                  << ',' << pairData.preprocessingMs << ','
+                  << pairData.eligibleGatherChunks << ','
+                  << pairData.eligibleGatherInactiveSlots << ','
+                  << pairData.eligibleGatherPsiLoads << '\n';
+        const auto printHistogram = [](const char* name,
+            const std::vector<std::size_t>& values) {
+            std::map<std::size_t,std::size_t> bins;
+            for (const auto value : values) ++bins[value];
+            std::cout << "su2_hist," << name << ',';
+            bool first=true;
+            for (const auto& [value,count] : bins) {
+                if (!first) std::cout << ';';
+                std::cout << value << ':' << count;
+                first=false;
+            }
+            std::cout << '\n';
+        };
+        printHistogram("eligible_combined_owner_degree",
+                       pairData.eligibleCombinedOwnerDegrees);
+        printHistogram("common_scatter_iterations",pairData.commonScatterRows);
+        printHistogram("scatter_length_difference",pairData.scatterLengthDifferences);
+        const auto run = [&](scalarField& psi, int count) {
+            gsExperiment::minimal4M64dSU2(psi,ldu,source,count,data,pairData);
+        };
+        scalarField result(output.nCells,0.0);
+        run(result,1);
+        check(std::memcmp(result.data(),reference.data(),reference.size()*sizeof(double))==0,
+              "M6.4d-SU2 one-sweep result differs bitwise from OriginalGS");
+        run(result,191);
+        check(std::memcmp(result.data(),converged.data(),converged.size()*sizeof(double))==0,
+              "M6.4d-SU2 192-sweep result differs bitwise from OriginalGS");
+        std::cout << "M6.4d-SU2_validation,bitwise_one_and_192_passed,"
+                  << data.terminalRow << '\n';
+        if (std::getenv("MESH_GS_VALIDATE_ONLY")) return 0;
+        measure("M6.4d-SU2",1,source,run,sweeps,repetitions,loadMs);
+        return 0;
+    }
+    if (experimental && std::string(experimental) == "M6.4d-S4C") {
+        check(__builtin_cpu_supports("avx512f") &&
+              __builtin_cpu_supports("avx512vl") &&
+              __builtin_cpu_supports("avx512cd"),
+              "M6.4d-S4C requires AVX-512F/VL/CD");
+        gsExperiment::MinimalOptData data(ldu);
+        const auto run = [&](scalarField& psi, int count) {
+            gsExperiment::minimal4M64dS4C<false>(
+                psi,ldu,source,count,data,nullptr);
+        };
+        // Collect execution-path statistics in a separate, untimed
+        // instrumentation instantiation. The timed kernel has no counters.
+        gsExperiment::S4CStats stats;
+        scalarField statsPsi(output.nCells,0.0);
+        gsExperiment::minimal4M64dS4C<true>(
+            statsPsi,ldu,source,1,data,&stats);
+        const std::uint64_t totalChunks=stats.chunksByActiveLanes[1]+
+            stats.chunksByActiveLanes[2]+stats.chunksByActiveLanes[3]+
+            stats.chunksByActiveLanes[4];
+        const std::uint64_t faces=static_cast<std::uint64_t>(ldu.nFaces());
+        std::cout << "s4c_stats," << totalChunks << ','
+                  << stats.chunksByActiveLanes[1] << ','
+                  << stats.chunksByActiveLanes[2] << ','
+                  << stats.chunksByActiveLanes[3] << ','
+                  << stats.chunksByActiveLanes[4] << ','
+                  << stats.hardwareChunks << ',' << stats.conflictChunks << ','
+                  << stats.scalarFallbackFaces << ',' << stats.hardwareFaces << ','
+                  << (faces ? 100.0*stats.hardwareFaces/faces : 0.0) << ','
+                  << (stats.hardwareChunks ?
+                      double(stats.hardwareFaces)/stats.hardwareChunks : 0.0)
+                  << '\n';
+        scalarField result(output.nCells,0.0);
+        run(result,1);
+        check(std::memcmp(result.data(),reference.data(),
+                          reference.size()*sizeof(double))==0,
+              "M6.4d-S4C one-sweep result differs bitwise from OriginalGS");
+        run(result,191);
+        check(std::memcmp(result.data(),converged.data(),
+                          converged.size()*sizeof(double))==0,
+              "M6.4d-S4C 192-sweep result differs bitwise from OriginalGS");
+        std::cout << "M6.4d-S4C_validation,bitwise_one_and_192_passed,"
+                  << data.terminalRow << '\n';
+        if (std::getenv("MESH_GS_VALIDATE_ONLY")) return 0;
+        measure("M6.4d-S4C",1,source,run,sweeps,repetitions,loadMs);
+        return 0;
+    }
+    if (experimental && (std::string(experimental) == "M6.4d-SU2L" ||
+                         std::string(experimental) == "M6.4d-SU4L")) {
+        const std::string selected(experimental);
+        gsExperiment::MinimalOptData data(ldu);
+        const auto run = [&](scalarField& psi, int count) {
+            if (selected == "M6.4d-SU2L")
+                gsExperiment::optimizedMinimal4M64dScatterUnrolled<2>(
+                    psi,ldu,source,count,data);
+            else
+                gsExperiment::optimizedMinimal4M64dScatterUnrolled<4>(
+                    psi,ldu,source,count,data);
+        };
+        scalarField result(output.nCells,0.0);
+        run(result,1);
+        check(std::memcmp(result.data(),reference.data(),
+                          reference.size()*sizeof(double))==0,
+              "scatter-unrolled one-sweep result differs bitwise from OriginalGS");
+        run(result,191);
+        check(std::memcmp(result.data(),converged.data(),
+                          converged.size()*sizeof(double))==0,
+              "scatter-unrolled 192-sweep result differs bitwise from OriginalGS");
+        std::cout << selected << "_validation,bitwise_one_and_192_passed,"
+                  << data.terminalRow << '\n';
+        if (std::getenv("MESH_GS_VALIDATE_ONLY")) return 0;
+        measure(selected,1,source,run,sweeps,repetitions,loadMs);
+        return 0;
+    }
+    if (experimental && (std::string(experimental) == "M6.4d-SU2A" ||
+                         std::string(experimental) == "M6.4d-SU4A")) {
+        const std::string selected(experimental);
+        gsExperiment::MinimalOptData data(ldu);
+        const auto run = [&](scalarField& psi, int count) {
+            if (selected == "M6.4d-SU2A")
+                gsExperiment::optimizedMinimal4M64dScatterAssembly<2>(
+                    psi,ldu,source,count,data);
+            else
+                gsExperiment::optimizedMinimal4M64dScatterAssembly<4>(
+                    psi,ldu,source,count,data);
+        };
+        scalarField result(output.nCells,0.0);
+        run(result,1);
+        check(std::memcmp(result.data(),reference.data(),
+                          reference.size()*sizeof(double))==0,
+              "assembly scatter-unrolled one-sweep result differs bitwise from OriginalGS");
+        run(result,191);
+        check(std::memcmp(result.data(),converged.data(),
+                          converged.size()*sizeof(double))==0,
+              "assembly scatter-unrolled 192-sweep result differs bitwise from OriginalGS");
+        std::cout << selected << "_validation,bitwise_one_and_192_passed,"
+                  << data.terminalRow << '\n';
+        if (std::getenv("MESH_GS_VALIDATE_ONLY")) return 0;
+        measure(selected,1,source,run,sweeps,repetitions,loadMs);
+        return 0;
+    }
     if (experimental && (std::string(experimental) == "M8a" ||
                          std::string(experimental) == "M8b" ||
                          std::string(experimental) == "M8c" ||

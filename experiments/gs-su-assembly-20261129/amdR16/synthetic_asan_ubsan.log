@@ -1,0 +1,5 @@
+M6.4d-SU2L/SU4L: bitwise 1/192 synthetic validation passed
+Original-U2 and M6.4d-U2: bitwise 1/192 synthetic validation passed
+M6.4d-SU2A/SU4A: exact-end guard-page degrees 0-21 passed
+M6.4d-SU2: bitwise 1/192 synthetic validation passed
+M6.4d-S4C: bitwise 1/192 and scatter chunk edge cases passed

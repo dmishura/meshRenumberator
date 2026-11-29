@@ -1,0 +1,16 @@
+{
+  "host": "amdR16",
+  "cpu": "AMD Ryzen 9 9950X 16-Core Processor",
+  "affinity": "taskset -c 0",
+  "threads": 1,
+  "binary_path": "/home/dmishura/m6d-amd-avx2-20261126/experiments/gs-su-inner-20261129/gs_probe-su-asm-avx2",
+  "sha256": "b7b294435b6f6b842f84b1748d8ce33e16d10ec7824313d64c9036dc93e0534de",
+  "elf_build_id": "6edb938ad601873aa0bdb629c1a23d45b982ef34",
+  "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "compile_flags": "-O3 -std=c++17 -fopenmp; AVX2/no-FMA target attribute for optimized GS kernels",
+  "sha256_sources_remote": {
+    "tools/gs_minimal_opt.H": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+    "tools/gs_probe.C": "fac04ab1ff23be3ce6a17db18ce289eb37b802c30a25fdf5de14089360358c3d"
+  },
+  "probe_note": "The amdR16 copy checks the available X coordinate of cell centres only; this platform-specific harness adjustment does not change the kernels."
+}

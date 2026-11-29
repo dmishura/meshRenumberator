@@ -1,0 +1,30 @@
+# Build on amdR16 from /home/dmishura/m6d-amd-avx2-20261126
+cd /home/dmishura/m6d-amd-avx2-20261126
+WFGS_ROOT=/home/dmishura/WavefrontGaussSeidel \
+WFGS_BUILD=/home/dmishura/WavefrontGaussSeidel/build-amdr16 \
+bash tools/build_probe.sh experiments/gs-su-inner-20261129/gs_probe-su-asm-avx2
+
+# One validation command; repeated for each of 29 identity-mapped mesh/numbering rows and both variants
+ taskset -c 0 env MESH_GS_VARIANT=M6.4d-SU2A MESH_GS_VALIDATE_ONLY=1 \
+  /home/dmishura/m6d-amd-avx2-20261126/experiments/gs-su-inner-20261129/gs_probe-su-asm-avx2 \
+  <mesh/polyMesh> <same-mesh/polyMesh> <identity_cells.bin> <identity_faces.bin> 1 1 1 1024
+# Substitute M6.4d-SU4A for the second variant.
+
+# Timing command pattern; run_timing.py executes six kernels in a rotated order.
+taskset -c 0 env MESH_GS_VARIANT=M6.4d-SU2A \
+  <probe> <original-mesh> <numbered-mesh> <cells.bin> <faces.bin> 1 64 7 1024
+# Scalar uses: taskset -c 0 env -u MESH_GS_VARIANT <probe> ... 1 64 7 1024
+
+# ASan/UBSan synthetic and guard-page check on the workspace host
+cd /home/dmishura/uGS/meshRenumberator
+g++ -O1 -g -std=c++17 -fopenmp -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -I../WavefrontGaussSeidel/compat \
+  -I../WavefrontGaussSeidel/src -I../WavefrontGaussSeidel/src/GAMG \
+  -I../WavefrontGaussSeidel/src/fwGAMG -I../WavefrontGaussSeidel/tests/harness \
+  tools/tests/gs_unroll2_test.C \
+  ../WavefrontGaussSeidel/build-cmake/libsmoother_harness.a \
+  ../WavefrontGaussSeidel/build-cmake/libfw_gamg.a \
+  ../WavefrontGaussSeidel/build-cmake/libgamg_standalone.a \
+  ../WavefrontGaussSeidel/build-cmake/libsmoother_kernels.a \
+  -o /tmp/gs_unroll2_test_asan
+ASAN_OPTIONS=detect_leaks=0 /tmp/gs_unroll2_test_asan

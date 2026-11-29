@@ -1,0 +1,23 @@
+{
+  "experiment": "M6.4d-SU2A/SU4A assembly-controlled scalar scatter unrolling",
+  "platform": "amdR16",
+  "host_cpu": "AMD Ryzen 9 9950X",
+  "cpu_affinity": "CPU 0",
+  "threads": 1,
+  "isa": "AVX2; no FMA",
+  "kernels": ["Scalar", "M6.4d", "M6.4d-SU2L", "M6.4d-SU4L", "M6.4d-SU2A", "M6.4d-SU4A"],
+  "cases": [
+    ["MotorBike", "Original"], ["MotorBike", "RCM"],
+    ["AHBody", "Original"], ["AHBody", "RCM"],
+    ["Cavity3d", "Original"], ["Cavity3d", "RCM"]
+  ],
+  "warmup_sweeps": 8,
+  "measured_sweeps_per_sample": 64,
+  "samples_per_configuration": 7,
+  "statistics": "median, sample standard deviation, min, max, CV, MAD",
+  "order": "Kernel run order rotated across mesh/numbering configurations; each run is serial and emits seven samples.",
+  "measurement_scope": "Only the solve call is timed; mesh input, setup, validation and warmups are outside the timed interval.",
+  "pmu": false,
+  "validation": "All 29 existing mesh/numbering cases, one and 192 sweeps; 58/58 passed on the final executable.",
+  "timing_driver": "run_timing.py"
+}

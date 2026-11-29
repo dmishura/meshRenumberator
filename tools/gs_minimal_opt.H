@@ -453,6 +453,274 @@ inline void optimizedMinimal4SingleIndexGprIsolatedTerminal(
     }
 }
 
+// M6.4d-SU2L/SU4L: preserve the M6.4d gather source and terminal helper, and
+// change only the scalar inner scatter loop. Kept separate from the existing
+// baseline template so its source and instantiation remain unchanged.
+template<int ScatterUnroll>
+__attribute__((target("avx2,no-fma"), always_inline))
+inline void optimizedRowsM64dScatterUnrolled(
+    double* x, double* bPrime, const int* starts, const int* indices,
+    const double* coefficients, const double* diag, int first, int last)
+{
+    static_assert(ScatterUnroll == 2 || ScatterUnroll == 4);
+    register const int64_t* maskBase asm("r15") = overlappingMasks;
+    for (int cell=first; cell<last; ++cell) {
+        const int begin=starts[cell], end=starts[cell+1];
+        double value=bPrime[cell];
+        for (int face=begin; face<end; face+=4) {
+            const double* co=coefficients+face;
+            __m128d x01, x23;
+            loadPsiPairsSingleIndexGpr(
+                indices,static_cast<std::uint64_t>(face),x,x01,x23);
+            const __m128d co01=_mm_loadu_pd(co);
+            const __m128d co23=_mm_loadu_pd(co+2);
+            __m128d p01=_mm_mul_pd(x01,co01);
+            __m128d p23=_mm_mul_pd(x23,co23);
+            std::uint64_t maskOffset;
+            const std::uint32_t zero=0;
+            asm volatile(
+                "leal 4(%k[face]), %k[offset]\n\t"
+                "subl %k[end], %k[offset]\n\t"
+                "cmovs %k[zero], %k[offset]\n\t"
+                "vandpd (%[base],%[offset],8), %[lo], %[lo]\n\t"
+                "vandpd 16(%[base],%[offset],8), %[hi], %[hi]"
+                : [offset] "=&r" (maskOffset), [lo] "+x" (p01),
+                  [hi] "+x" (p23)
+                : [base] "r" (maskBase), [face] "r" (face),
+                  [end] "r" (end), [zero] "r" (zero)
+                : "cc", "memory");
+            value-=_mm_cvtsd_f64(p01);
+            value-=_mm_cvtsd_f64(_mm_unpackhi_pd(p01,p01));
+            value-=_mm_cvtsd_f64(p23);
+            value-=_mm_cvtsd_f64(_mm_unpackhi_pd(p23,p23));
+        }
+        value/=diag[cell];
+
+        // Each compound RMW remains in face order. In particular, repeated
+        // neighbour indices preserve the exact sequence of load/sub/store.
+        int face=begin;
+        for (; end-face>=ScatterUnroll; face+=ScatterUnroll) {
+            if constexpr (ScatterUnroll == 2) {
+                bPrime[indices[face+0]]-=coefficients[face+0]*value;
+                bPrime[indices[face+1]]-=coefficients[face+1]*value;
+            } else {
+                bPrime[indices[face+0]]-=coefficients[face+0]*value;
+                bPrime[indices[face+1]]-=coefficients[face+1]*value;
+                bPrime[indices[face+2]]-=coefficients[face+2]*value;
+                bPrime[indices[face+3]]-=coefficients[face+3]*value;
+            }
+        }
+        for (; face<end; ++face)
+            bPrime[indices[face]]-=coefficients[face]*value;
+        x[cell]=value;
+    }
+}
+
+template<int ScatterUnroll>
+__attribute__((target("avx2,no-fma"), noinline))
+inline void optimizedMinimal4M64dScatterUnrolled(
+    Foam::scalarField& psi, const smootherTest::gamg::GAMGMatrix& matrix,
+    const Foam::scalarField& source, int sweeps, MinimalOptData& data)
+{
+    const int n=matrix.nCells(), faces=matrix.nFaces();
+    const int* starts=matrix.ownerStartAddr().data();
+    const int* indices=matrix.upperAddr().data();
+    const double* coefficients=matrix.upper().data();
+    const double* diag=matrix.diag().data();
+    const double* rhs=source.data();
+    double* x=psi.data();
+    double* bPrime=data.bPrime.data();
+    for (int sweep=0; sweep<sweeps; ++sweep) {
+        std::copy(rhs,rhs+n,bPrime);
+        optimizedRowsM64dScatterUnrolled<ScatterUnroll>(
+            x,bPrime,starts,indices,coefficients,diag,0,data.terminalRow);
+        optimizedTerminalRowsIsolated(x,bPrime,starts,indices,coefficients,
+            diag,data.terminalRow,n,faces);
+    }
+}
+
+// Assembly-controlled scalar scatter loops. `face` is the same preserved
+// owner-row start already live across the M6.4d gather; the limit and index
+// temporaries are created only after gather and reused throughout scatter.
+template<int ScatterUnroll>
+__attribute__((target("avx2,no-fma"), always_inline))
+inline void scatterRowM64dUnrolledAssembly(
+    double* bPrime, const int* indices, const double* coefficients,
+    int& face, int end, double value)
+{
+    static_assert(ScatterUnroll == 2 || ScatterUnroll == 4);
+    int limit;
+    std::int64_t index;
+    double product, oldValue;
+    if constexpr (ScatterUnroll == 2) {
+        asm volatile(
+            "leal -1(%k[end]), %k[limit]\n\t"
+            "cmpl %k[limit], %k[face]\n\t"
+            "jge 2f\n\t"
+            "1:\n\t"
+            "vmulsd (%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq (%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "vmulsd 8(%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq 4(%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "addl $2, %k[face]\n\t"
+            "cmpl %k[limit], %k[face]\n\t"
+            "jl 1b\n\t"
+            "2:\n\t"
+            "jne 3f\n\t"
+            "vmulsd (%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq (%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "3:\n\t"
+            : [face] "+&r" (face), [limit] "=&r" (limit),
+              [index] "=&r" (index), [product] "=&x" (product),
+              [old] "=&x" (oldValue)
+            : [end] "r" (end), [ix] "r" (indices),
+              [co] "r" (coefficients), [bp] "r" (bPrime),
+              [value] "x" (value)
+            : "cc", "memory");
+    } else {
+        asm volatile(
+            "leal -3(%k[end]), %k[limit]\n\t"
+            "cmpl %k[limit], %k[face]\n\t"
+            "jge 2f\n\t"
+            "1:\n\t"
+            "vmulsd (%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq (%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "vmulsd 8(%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq 4(%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "vmulsd 16(%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq 8(%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "vmulsd 24(%[co],%q[face],8), %[value], %[product]\n\t"
+            "movslq 12(%[ix],%q[face],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "addl $4, %k[face]\n\t"
+            "cmpl %k[limit], %k[face]\n\t"
+            "jl 1b\n\t"
+            "2:\n\t"
+            "subl %k[limit], %k[face]\n\t"
+            "cmpl $3, %k[face]\n\t"
+            "je 6f\n\t"
+            "cmpl $2, %k[face]\n\t"
+            "je 5f\n\t"
+            "cmpl $1, %k[face]\n\t"
+            "je 4f\n\t"
+            "3:\n\t"
+            "vmulsd -24(%[co],%q[end],8), %[value], %[product]\n\t"
+            "movslq -12(%[ix],%q[end],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "4:\n\t"
+            "vmulsd -16(%[co],%q[end],8), %[value], %[product]\n\t"
+            "movslq -8(%[ix],%q[end],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "5:\n\t"
+            "vmulsd -8(%[co],%q[end],8), %[value], %[product]\n\t"
+            "movslq -4(%[ix],%q[end],4), %[index]\n\t"
+            "vmovsd (%[bp],%[index],8), %[old]\n\t"
+            "vsubsd %[product], %[old], %[old]\n\t"
+            "vmovsd %[old], (%[bp],%[index],8)\n\t"
+            "6:\n\t"
+            : [face] "+&r" (face), [limit] "=&r" (limit),
+              [index] "=&r" (index), [product] "=&x" (product),
+              [old] "=&x" (oldValue)
+            : [end] "r" (end), [ix] "r" (indices),
+              [co] "r" (coefficients), [bp] "r" (bPrime),
+              [value] "x" (value)
+            : "cc", "memory");
+    }
+}
+
+template<int ScatterUnroll>
+__attribute__((target("avx2,no-fma"), always_inline))
+inline void optimizedRowsM64dScatterAssembly(
+    double* x, double* bPrime, const int* starts, const int* indices,
+    const double* coefficients, const double* diag, int first, int last)
+{
+    static_assert(ScatterUnroll == 2 || ScatterUnroll == 4);
+    register const int64_t* maskBase asm("r15") = overlappingMasks;
+    for (int cell=first; cell<last; ++cell) {
+        int begin=starts[cell];
+        const int end=starts[cell+1];
+        double value=bPrime[cell];
+        for (int face=begin; face<end; face+=4) {
+            const double* co=coefficients+face;
+            __m128d x01, x23;
+            loadPsiPairsSingleIndexGpr(
+                indices,static_cast<std::uint64_t>(face),x,x01,x23);
+            const __m128d co01=_mm_loadu_pd(co);
+            const __m128d co23=_mm_loadu_pd(co+2);
+            __m128d p01=_mm_mul_pd(x01,co01);
+            __m128d p23=_mm_mul_pd(x23,co23);
+            std::uint64_t maskOffset;
+            const std::uint32_t zero=0;
+            asm volatile(
+                "leal 4(%k[face]), %k[offset]\n\t"
+                "subl %k[end], %k[offset]\n\t"
+                "cmovs %k[zero], %k[offset]\n\t"
+                "vandpd (%[base],%[offset],8), %[lo], %[lo]\n\t"
+                "vandpd 16(%[base],%[offset],8), %[hi], %[hi]"
+                : [offset] "=&r" (maskOffset), [lo] "+x" (p01),
+                  [hi] "+x" (p23)
+                : [base] "r" (maskBase), [face] "r" (face),
+                  [end] "r" (end), [zero] "r" (zero)
+                : "cc", "memory");
+            value-=_mm_cvtsd_f64(p01);
+            value-=_mm_cvtsd_f64(_mm_unpackhi_pd(p01,p01));
+            value-=_mm_cvtsd_f64(p23);
+            value-=_mm_cvtsd_f64(_mm_unpackhi_pd(p23,p23));
+        }
+        value/=diag[cell];
+        scatterRowM64dUnrolledAssembly<ScatterUnroll>(
+            bPrime,indices,coefficients,begin,end,value);
+        x[cell]=value;
+    }
+}
+
+template<int ScatterUnroll>
+__attribute__((target("avx2,no-fma"), noinline))
+inline void optimizedMinimal4M64dScatterAssembly(
+    Foam::scalarField& psi, const smootherTest::gamg::GAMGMatrix& matrix,
+    const Foam::scalarField& source, int sweeps, MinimalOptData& data)
+{
+    const int n=matrix.nCells(), faces=matrix.nFaces();
+    const int* starts=matrix.ownerStartAddr().data();
+    const int* indices=matrix.upperAddr().data();
+    const double* coefficients=matrix.upper().data();
+    const double* diag=matrix.diag().data();
+    const double* rhs=source.data();
+    double* x=psi.data();
+    double* bPrime=data.bPrime.data();
+    for (int sweep=0; sweep<sweeps; ++sweep) {
+        std::copy(rhs,rhs+n,bPrime);
+        optimizedRowsM64dScatterAssembly<ScatterUnroll>(
+            x,bPrime,starts,indices,coefficients,diag,0,data.terminalRow);
+        optimizedTerminalRowsIsolated(x,bPrime,starts,indices,coefficients,
+            diag,data.terminalRow,n,faces);
+    }
+}
+
 // M6.2 alternative induction: track remaining faces instead of deriving the
 // tail position from face/end. This is retained as a codegen candidate only.
 template<bool Terminal>
