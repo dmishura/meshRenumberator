@@ -1,0 +1,6 @@
+build,run_a,numbering_a,run_b,numbering_b,events_a,events_b,aligned_events,event_order_identical,iteration_count_mismatches,residual_values_changed,max_abs_initial_residual_delta,max_abs_final_residual_delta,initial_residual_mismatches,final_residual_mismatches
+OFM-v2026-AVX2,MTB_Tutorial_1796937527_odc,odc,MTB_Tutorial_1796938506_rcm,rcm,3000,3000,3000,True,2238,3000,0.037399000000000016,0.011814900000000003,2995,3000
+OFM-v2026-AVX2-M4.6,MTB_Tutorial_1796940180_odc,odc,MTB_Tutorial_1796944774_cm,cm,3000,3000,3000,True,1476,3000,0.027218999999999993,0.008100599999999996,2995,3000
+OFM-v2026-AVX512,MTB_Tutorial_1796941356_odc,odc,MTB_Tutorial_1796942599_cm,cm,3000,3000,3000,True,1479,3000,0.027218999999999993,0.008100599999999996,2995,3000
+OFM-v2026-AVX512,MTB_Tutorial_1796941356_odc,odc,MTB_Tutorial_1796943798_rcm,rcm,3000,3000,3000,True,2242,3000,0.037399000000000016,0.011814900000000003,2995,3000
+OFM-v2026-AVX512,MTB_Tutorial_1796942599_cm,cm,MTB_Tutorial_1796943798_rcm,rcm,3000,3000,3000,True,1884,3000,0.06461800000000001,0.014595999999999998,2995,3000

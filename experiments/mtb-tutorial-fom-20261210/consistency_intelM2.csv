@@ -1,0 +1,8 @@
+build,run,numbering,logs,steps_min,steps_max,events_per_log_min,events_per_log_max,iteration_histories_identical,residual_histories_identical,different_iteration_histories,different_residual_histories,first_log_residual_sha256
+OFM-v2026,MTB_Tutorial_1796897601_odc,odc,5,500,500,3000,3000,True,True,1,1,bb3528f1bc76896a6e443d94b2a7099e4fd79312a172dbe96ae8cbde2fc78099
+OFM-v2026,MTB_Tutorial_1796917945,default,5,500,500,3000,3000,True,True,1,1,2f57bd8caf60d9d3e7e6d533d7932c08de58501210023f3af6e5d5d8f541d92a
+OFM-v2026-AVX2,MTB_Tutorial_1796904560_odc,odc,5,500,500,3000,3000,True,True,1,1,bb3528f1bc76896a6e443d94b2a7099e4fd79312a172dbe96ae8cbde2fc78099
+OFM-v2026-AVX2,MTB_Tutorial_1796906657_rcm,rcm,5,500,500,3000,3000,True,True,1,1,d2997ba552cc08f202f7f61a667d231cb8a8fc2300423ac47714f72c938861cc
+OFM-v2026-AVX2,MTB_Tutorial_1796908468_cm,cm,5,500,500,3000,3000,True,True,1,1,3383ec1732025726e7f2ac5cfb05d3b56201f2e943370ec33b0c704c7e5f4279
+OFM-v2026-AVX2-M4.6,MTB_Tutorial_1796909854_odc,odc,5,500,500,3000,3000,True,True,1,1,2f57bd8caf60d9d3e7e6d533d7932c08de58501210023f3af6e5d5d8f541d92a
+OFM-v2026-AVX2-M4.6,MTB_Tutorial_1796911123_cm,cm,5,500,500,3000,3000,True,True,1,1,3383ec1732025726e7f2ac5cfb05d3b56201f2e943370ec33b0c704c7e5f4279

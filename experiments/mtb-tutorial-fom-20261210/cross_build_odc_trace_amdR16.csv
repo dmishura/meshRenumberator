@@ -1,0 +1,5 @@
+reference_build,comparison_build,aligned_events,iteration_mismatches,residual_events_changed,max_abs_initial_residual_delta,max_abs_final_residual_delta
+OFM-v2026-AVX2,OFM-v2026,3000,0,0,0.0,0.0
+OFM-v2026-AVX2,OFM-v2026-AVX2,3000,0,0,0.0,0.0
+OFM-v2026-AVX2,OFM-v2026-AVX2-M4.6,3000,0,0,0.0,0.0
+OFM-v2026-AVX2,OFM-v2026-AVX512,3000,63,2551,0.00204632,0.00018438500000000002
