@@ -1,0 +1,135 @@
+{
+  "archived_original_campaign": {
+    "amdR16": {
+      "host": "amdR16",
+      "cpu": "0",
+      "threads": 1,
+      "meshes": [
+        "DrivAer_Fastback_S",
+        "MotorBike"
+      ],
+      "kernels": {
+        "OriginalGS": null,
+        "M6.2d": "M6.2d",
+        "M6.4d": "OptimizedMinimalReload4SingleIndexGprIsolatedTerminal"
+      },
+      "warmup_sweeps": 8,
+      "measured_sweeps": 64,
+      "repetitions": 7,
+      "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "probe": "/home/dmishura/m62d-gs-kernel-20261211/bin/gs_probe",
+      "probe_sha256": "3a63b6c7a7c80001525ab942d0d18cdb9aa6326d23c46b357131b4b785431339",
+      "probe_source_sha256": "5dac390e11fb8ff7b66b687a513f809ef5ccb3e60b69ca0b96dd883d2f8711fe",
+      "m62d_source_sha256": "8b0d96f97d2a4fe98bb64ba0bdb28bc63440369058b5e8b56c28c24364d69996",
+      "m64d_source_sha256": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+      "build_flags": "reused validated GCC 15.2 probe; -O3 -std=c++17 -fopenmp; kernel target(avx2,no-fma)",
+      "OriginalGS_execution_path": "probe OriginalGS-only control path with no-op FIFO acknowledgements; no perf or PMU events",
+      "measurement": "taskset CPU 0; 8 warmups then 7 samples of 64 sweeps; psi reset outside each timed repetition",
+      "bprime_workspace": "allocated once per probe/kernel/mesh and reused across warmups and repetitions",
+      "governor": "powersave",
+      "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           48 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  32\nOn-line CPU(s) list:                     0-31\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 9 9950X 16-Core Processor\nCPU family:                              26\nModel:                                   68\nThread(s) per core:                      2\nCore(s) per socket:                      16\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      39%\nCPU max MHz:                             5756.4521\nCPU min MHz:                             624.1940\nBogoMIPS:                                8583.31\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d amd_lbr_pmc_freeze\nVirtualization:                          AMD-V\nL1d cache:                               768 KiB (16 instances)\nL1i cache:                               512 KiB (16 instances)\nL2 cache:                                16 MiB (16 instances)\nL3 cache:                                64 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-31\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Mitigation; IBPB on VMEXIT only\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; STIBP always-on; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB on VMEXIT\n",
+      "timing_only": true,
+      "input_manifest": "/home/dmishura/drivaer-m6-kernels-20261212/input_manifest.json"
+    },
+    "intelM2": {
+      "host": "intelM2",
+      "cpu": "0",
+      "threads": 1,
+      "meshes": [
+        "DrivAer_Fastback_S",
+        "MotorBike"
+      ],
+      "kernels": {
+        "OriginalGS": null,
+        "M6.2d": "M6.2d",
+        "M6.4d": "OptimizedMinimalReload4SingleIndexGprIsolatedTerminal"
+      },
+      "warmup_sweeps": 8,
+      "measured_sweeps": 64,
+      "repetitions": 7,
+      "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "probe": "/home/dmishura/m62d-gs-kernel-20261211/bin/gs_probe",
+      "probe_sha256": "3a63b6c7a7c80001525ab942d0d18cdb9aa6326d23c46b357131b4b785431339",
+      "probe_source_sha256": "5dac390e11fb8ff7b66b687a513f809ef5ccb3e60b69ca0b96dd883d2f8711fe",
+      "m62d_source_sha256": "8b0d96f97d2a4fe98bb64ba0bdb28bc63440369058b5e8b56c28c24364d69996",
+      "m64d_source_sha256": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+      "build_flags": "reused validated GCC 15.2 probe; -O3 -std=c++17 -fopenmp; kernel target(avx2,no-fma)",
+      "OriginalGS_execution_path": "probe OriginalGS-only control path with no-op FIFO acknowledgements; no perf or PMU events",
+      "measurement": "taskset CPU 0; 8 warmups then 7 samples of 64 sweeps; psi reset outside each timed repetition",
+      "bprime_workspace": "allocated once per probe/kernel/mesh and reused across warmups and repetitions",
+      "governor": "powersave",
+      "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           46 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               GenuineIntel\nModel name:                              Intel(R) Core(TM) Ultra 7 356H\nCPU family:                              6\nModel:                                   204\nThread(s) per core:                      1\nCore(s) per socket:                      16\nSocket(s):                               1\nStepping:                                2\nCPU(s) scaling MHz:                      14%\nCPU max MHz:                             4700.0000\nCPU min MHz:                             400.0000\nBogoMIPS:                                7372.80\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni lam wbnoinvd dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities\nVirtualization:                          VT-x\nL1d cache:                               576 KiB (16 instances)\nL1i cache:                               1 MiB (16 instances)\nL2 cache:                                24 MiB (7 instances)\nL3 cache:                                18 MiB (1 instance)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS Not affected; BHI BHI_DIS_S\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+      "timing_only": true,
+      "input_manifest": "/home/dmishura/drivaer-m6-kernels-20261212/input_manifest.json"
+    }
+  },
+  "current_host_metadata": {
+    "amdR16": {
+      "host": "amdR16",
+      "cpu": "0",
+      "threads": 1,
+      "source_mesh_used_by_probe": "/home/dmishura/drivaer-m6-kernels-20261212/source-meshes/DrivAer_Fastback_S/polyMesh",
+      "source_mesh_content_sha256": {
+        "owner": "e2cfef97e3c935dc6587fd90eba750c2a52be47e8df503cb17d70ec6dfecd90d",
+        "neighbour": "2721d752b05a6383afb866e6f16d329c377f8f9d7af8d34d204e20c3ce819a09",
+        "faces": "20a6de06b38d2461857b4a103e96931bfd9e709eab34ec2ef0618977db273459",
+        "points": "cfdac2085e3ef2d6058f6c3600f2c58a387e5800f99fe5189681c3c0898c6a19",
+        "boundary": "c4e29580374335896d00e993c5aec7f6c77677bce8b7a8efc14f346088364600"
+      },
+      "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "probe": "/home/dmishura/m62d-gs-kernel-20261211/bin/gs_probe",
+      "probe_sha256": "3a63b6c7a7c80001525ab942d0d18cdb9aa6326d23c46b357131b4b785431339",
+      "probe_source_sha256": "5dac390e11fb8ff7b66b687a513f809ef5ccb3e60b69ca0b96dd883d2f8711fe",
+      "m62d_source_sha256": "8b0d96f97d2a4fe98bb64ba0bdb28bc63440369058b5e8b56c28c24364d69996",
+      "m64d_source_sha256": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+      "build_flags": "reused validated GCC 15.2 probe; -O3 -std=c++17 -fopenmp; kernel target(avx2,no-fma)",
+      "warmup_sweeps": 8,
+      "measured_sweeps": 64,
+      "repetitions": 7,
+      "measurement": "taskset CPU 0; 8 warmups then 7 samples of 64 sweeps; input/setup excluded; psi reset outside timed repetitions",
+      "bprime_workspace": "allocated once per probe/numbering/kernel and reused across warmups and repetitions",
+      "OriginalGS_path": "existing clean no-counter control path with no-op FIFO acknowledgements; no perf process",
+      "governor": "powersave",
+      "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           48 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  32\nOn-line CPU(s) list:                     0-31\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 9 9950X 16-Core Processor\nCPU family:                              26\nModel:                                   68\nThread(s) per core:                      2\nCore(s) per socket:                      16\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      32%\nCPU max MHz:                             5756.4521\nCPU min MHz:                             624.1940\nBogoMIPS:                                8583.31\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d amd_lbr_pmc_freeze\nVirtualization:                          AMD-V\nL1d cache:                               768 KiB (16 instances)\nL1i cache:                               512 KiB (16 instances)\nL2 cache:                                16 MiB (16 instances)\nL3 cache:                                64 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-31\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Mitigation; IBPB on VMEXIT only\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; STIBP always-on; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB on VMEXIT\n",
+      "timing_only": true
+    },
+    "intelM2": {
+      "host": "intelM2",
+      "cpu": "0",
+      "threads": 1,
+      "source_mesh_used_by_probe": "/home/dmishura/drivaer-m6-kernels-20261212/source-meshes/DrivAer_Fastback_S/polyMesh",
+      "source_mesh_content_sha256": {
+        "owner": "e2cfef97e3c935dc6587fd90eba750c2a52be47e8df503cb17d70ec6dfecd90d",
+        "neighbour": "2721d752b05a6383afb866e6f16d329c377f8f9d7af8d34d204e20c3ce819a09",
+        "faces": "20a6de06b38d2461857b4a103e96931bfd9e709eab34ec2ef0618977db273459",
+        "points": "cfdac2085e3ef2d6058f6c3600f2c58a387e5800f99fe5189681c3c0898c6a19",
+        "boundary": "c4e29580374335896d00e993c5aec7f6c77677bce8b7a8efc14f346088364600"
+      },
+      "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "probe": "/home/dmishura/m62d-gs-kernel-20261211/bin/gs_probe",
+      "probe_sha256": "3a63b6c7a7c80001525ab942d0d18cdb9aa6326d23c46b357131b4b785431339",
+      "probe_source_sha256": "5dac390e11fb8ff7b66b687a513f809ef5ccb3e60b69ca0b96dd883d2f8711fe",
+      "m62d_source_sha256": "8b0d96f97d2a4fe98bb64ba0bdb28bc63440369058b5e8b56c28c24364d69996",
+      "m64d_source_sha256": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+      "build_flags": "reused validated GCC 15.2 probe; -O3 -std=c++17 -fopenmp; kernel target(avx2,no-fma)",
+      "warmup_sweeps": 8,
+      "measured_sweeps": 64,
+      "repetitions": 7,
+      "measurement": "taskset CPU 0; 8 warmups then 7 samples of 64 sweeps; input/setup excluded; psi reset outside timed repetitions",
+      "bprime_workspace": "allocated once per probe/numbering/kernel and reused across warmups and repetitions",
+      "OriginalGS_path": "existing clean no-counter control path with no-op FIFO acknowledgements; no perf process",
+      "governor": "powersave",
+      "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           46 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               GenuineIntel\nModel name:                              Intel(R) Core(TM) Ultra 7 356H\nCPU family:                              6\nModel:                                   204\nThread(s) per core:                      1\nCore(s) per socket:                      16\nSocket(s):                               1\nStepping:                                2\nCPU(s) scaling MHz:                      13%\nCPU max MHz:                             4700.0000\nCPU min MHz:                             400.0000\nBogoMIPS:                                7372.80\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni lam wbnoinvd dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities\nVirtualization:                          VT-x\nL1d cache:                               576 KiB (16 instances)\nL1i cache:                               1 MiB (16 instances)\nL2 cache:                                24 MiB (7 instances)\nL3 cache:                                18 MiB (1 instance)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS Not affected; BHI BHI_DIS_S\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+      "timing_only": true
+    }
+  },
+  "original_baseline_compatible": true,
+  "compatibility_checks": [
+    "probe binary hash",
+    "probe source hash",
+    "M6.2d source hash",
+    "M6.4d source hash",
+    "compiler string",
+    "Original cell/face maps and mapped LDU arrays"
+  ]
+}

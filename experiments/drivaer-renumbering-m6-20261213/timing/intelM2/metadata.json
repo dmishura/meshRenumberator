@@ -1,0 +1,29 @@
+{
+  "host": "intelM2",
+  "cpu": "0",
+  "threads": 1,
+  "source_mesh_used_by_probe": "/home/dmishura/drivaer-m6-kernels-20261212/source-meshes/DrivAer_Fastback_S/polyMesh",
+  "source_mesh_content_sha256": {
+    "owner": "e2cfef97e3c935dc6587fd90eba750c2a52be47e8df503cb17d70ec6dfecd90d",
+    "neighbour": "2721d752b05a6383afb866e6f16d329c377f8f9d7af8d34d204e20c3ce819a09",
+    "faces": "20a6de06b38d2461857b4a103e96931bfd9e709eab34ec2ef0618977db273459",
+    "points": "cfdac2085e3ef2d6058f6c3600f2c58a387e5800f99fe5189681c3c0898c6a19",
+    "boundary": "c4e29580374335896d00e993c5aec7f6c77677bce8b7a8efc14f346088364600"
+  },
+  "compiler": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "probe": "/home/dmishura/m62d-gs-kernel-20261211/bin/gs_probe",
+  "probe_sha256": "3a63b6c7a7c80001525ab942d0d18cdb9aa6326d23c46b357131b4b785431339",
+  "probe_source_sha256": "5dac390e11fb8ff7b66b687a513f809ef5ccb3e60b69ca0b96dd883d2f8711fe",
+  "m62d_source_sha256": "8b0d96f97d2a4fe98bb64ba0bdb28bc63440369058b5e8b56c28c24364d69996",
+  "m64d_source_sha256": "d3c6e7c3ce997573531d63fa3ed44862b300fc92ae7a97e9359e9f1f8a3ecb02",
+  "build_flags": "reused validated GCC 15.2 probe; -O3 -std=c++17 -fopenmp; kernel target(avx2,no-fma)",
+  "warmup_sweeps": 8,
+  "measured_sweeps": 64,
+  "repetitions": 7,
+  "measurement": "taskset CPU 0; 8 warmups then 7 samples of 64 sweeps; input/setup excluded; psi reset outside timed repetitions",
+  "bprime_workspace": "allocated once per probe/numbering/kernel and reused across warmups and repetitions",
+  "OriginalGS_path": "existing clean no-counter control path with no-op FIFO acknowledgements; no perf process",
+  "governor": "powersave",
+  "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           46 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               GenuineIntel\nModel name:                              Intel(R) Core(TM) Ultra 7 356H\nCPU family:                              6\nModel:                                   204\nThread(s) per core:                      1\nCore(s) per socket:                      16\nSocket(s):                               1\nStepping:                                2\nCPU(s) scaling MHz:                      13%\nCPU max MHz:                             4700.0000\nCPU min MHz:                             400.0000\nBogoMIPS:                                7372.80\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni lam wbnoinvd dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities\nVirtualization:                          VT-x\nL1d cache:                               576 KiB (16 instances)\nL1i cache:                               1 MiB (16 instances)\nL2 cache:                                24 MiB (7 instances)\nL3 cache:                                18 MiB (1 instance)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS Not affected; BHI BHI_DIS_S\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+  "timing_only": true
+}

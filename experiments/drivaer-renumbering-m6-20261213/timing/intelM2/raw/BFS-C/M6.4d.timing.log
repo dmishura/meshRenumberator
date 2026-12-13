@@ -1,0 +1,9 @@
+validation,1.7901236049056024e-12,1.3322676295501878e-14,8.8817841970012523e-16,1.1102230246251565e-15,0.43302360767902082
+single_index_gpr_isolated_terminal_validation,bitwise_one_and_192_passed,440254
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,0,2.5478544374999998,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,1,2.5528282812500001,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,2,2.5432736249999999,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,3,2.5391958906249998,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,4,2.54372421875,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,5,2.5451340624999998,252.52015800000001
+sample,OptimizedMinimalReload4SingleIndexGprIsolatedTerminal,1,6,2.5454058281249998,252.52015800000001

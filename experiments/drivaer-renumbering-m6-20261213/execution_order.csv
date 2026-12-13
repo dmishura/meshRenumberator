@@ -1,0 +1,31 @@
+host,sequence,mesh,kernel,started_utc,completed_utc,numbering,source_campaign
+amdR16,0,DrivAer_Fastback_S,M6.4d,2026-12-12T22:17:52.415741+00:00,2026-12-12T22:17:54.582473+00:00,Original,archived clean campaign
+intelM2,0,DrivAer_Fastback_S,OriginalGS,2026-12-12T22:17:52.646801+00:00,2026-12-12T22:17:55.321765+00:00,Original,archived clean campaign
+intelM2,2,DrivAer_Fastback_S,M6.2d,2026-12-12T22:17:57.673808+00:00,2026-12-12T22:18:00.849072+00:00,Original,archived clean campaign
+amdR16,4,DrivAer_Fastback_S,M6.2d,2026-12-12T22:18:00.038273+00:00,2026-12-12T22:18:02.255604+00:00,Original,archived clean campaign
+amdR16,5,DrivAer_Fastback_S,OriginalGS,2026-12-12T22:18:02.269754+00:00,2026-12-12T22:18:04.137340+00:00,Original,archived clean campaign
+intelM2,5,DrivAer_Fastback_S,M6.4d,2026-12-12T22:18:06.424419+00:00,2026-12-12T22:18:09.499261+00:00,Original,archived clean campaign
+amdR16,0,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:10.696026+00:00,2026-12-12T23:16:12.662786+00:00,ODC,current campaign
+amdR16,1,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:12.677638+00:00,2026-12-12T23:16:14.644687+00:00,ODC,current campaign
+amdR16,2,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:14.658963+00:00,2026-12-12T23:16:16.425803+00:00,RCM,current campaign
+amdR16,3,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:16.431706+00:00,2026-12-12T23:16:18.497708+00:00,BFS-D,current campaign
+amdR16,4,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:18.512106+00:00,2026-12-12T23:16:20.378669+00:00,BFS-C,current campaign
+amdR16,5,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:20.393859+00:00,2026-12-12T23:16:22.060059+00:00,ODC,current campaign
+amdR16,6,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:22.074398+00:00,2026-12-12T23:16:24.240807+00:00,BFS-C,current campaign
+amdR16,7,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:24.255219+00:00,2026-12-12T23:16:26.372100+00:00,RCM,current campaign
+amdR16,8,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:26.386558+00:00,2026-12-12T23:16:28.203700+00:00,BFS-D,current campaign
+amdR16,9,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:28.218134+00:00,2026-12-12T23:16:30.434451+00:00,BFS-C,current campaign
+amdR16,10,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:30.449187+00:00,2026-12-12T23:16:32.565337+00:00,BFS-D,current campaign
+amdR16,11,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:32.579922+00:00,2026-12-12T23:16:34.646233+00:00,RCM,current campaign
+intelM2,0,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:10.834201+00:00,2026-12-12T23:16:14.109769+00:00,BFS-C,current campaign
+intelM2,1,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:14.120436+00:00,2026-12-12T23:16:17.145233+00:00,BFS-C,current campaign
+intelM2,2,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:17.157841+00:00,2026-12-12T23:16:19.682359+00:00,BFS-D,current campaign
+intelM2,3,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:19.770081+00:00,2026-12-12T23:16:22.294739+00:00,RCM,current campaign
+intelM2,4,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:22.307539+00:00,2026-12-12T23:16:24.931629+00:00,BFS-C,current campaign
+intelM2,5,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:25.019523+00:00,2026-12-12T23:16:28.094343+00:00,BFS-D,current campaign
+intelM2,6,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:28.105946+00:00,2026-12-12T23:16:30.979733+00:00,BFS-D,current campaign
+intelM2,7,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:31.067596+00:00,2026-12-12T23:16:34.142418+00:00,RCM,current campaign
+intelM2,8,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:34.235209+00:00,2026-12-12T23:16:37.159441+00:00,RCM,current campaign
+intelM2,9,DrivAer_Fastback_S,M6.2d,2026-12-12T23:16:37.247485+00:00,2026-12-12T23:16:39.921223+00:00,ODC,current campaign
+intelM2,10,DrivAer_Fastback_S,OriginalGS,2026-12-12T23:16:40.012629+00:00,2026-12-12T23:16:42.286434+00:00,ODC,current campaign
+intelM2,11,DrivAer_Fastback_S,M6.4d,2026-12-12T23:16:42.297508+00:00,2026-12-12T23:16:44.921035+00:00,ODC,current campaign
