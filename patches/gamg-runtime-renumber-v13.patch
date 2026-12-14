@@ -1,0 +1,620 @@
+diff --git a/doc/Guides/GAMG-coarse-renumber.md b/doc/Guides/GAMG-coarse-renumber.md
+new file mode 100644
+index 00000000..29014f59
+--- /dev/null
++++ b/doc/Guides/GAMG-coarse-renumber.md
+@@ -0,0 +1,29 @@
++# GAMG coarse-level renumbering
++
++The pair agglomerator can apply a registered `renumberMethod` to each newly
++constructed coarse-level graph before creating its LDU addressing. Select the
++method in the GAMG solver dictionary:
++
++```foam
++p
++{
++    solver          GAMG;
++    smoother        GaussSeidel;
++    coarseRenumber  CuthillMcKee;
++}
++```
++
++Without `coarseRenumber`, the original pair agglomeration order is used.
++The method library is loaded only when a method is requested.
++The selected method must support graph-only renumbering. This step runs during
++hierarchy construction.
++
++Agglomerators outside the pair family reject an explicit `coarseRenumber`.
++A cached hierarchy can be reused only when its explicit method matches the
++request. A hierarchy built without this entry cannot serve an explicit
++request, and the reverse is also rejected. When both requests omit the entry,
++the original cache rules apply.
++External methods must be rebuilt against the patched `renumberMethod`
++interface and override `renumber(const labelListList&)` for graph-only
++use. The existing connectivity overloads also take cell centres and
++cannot safely be called without geometry for arbitrary methods.
+diff --git a/src/OpenFOAM/Make/files b/src/OpenFOAM/Make/files
+index 7a468411..7a1dc09a 100644
+--- a/src/OpenFOAM/Make/files
++++ b/src/OpenFOAM/Make/files
+@@ -754,4 +754,6 @@ distributions/uniform/uniform.C
+ geometry/splines/BSpline/BSpline.C
+ geometry/splines/CatmullRomSpline/CatmullRomSpline.C
+ 
++meshes/renumberMethod/renumberMethodSelection.C
++
+ LIB = $(FOAM_LIBBIN)/libOpenFOAM
+diff --git a/src/OpenFOAM/Make/options b/src/OpenFOAM/Make/options
+index 84591ccc..f4f6d213 100644
+--- a/src/OpenFOAM/Make/options
++++ b/src/OpenFOAM/Make/options
+@@ -1,5 +1,6 @@
+ EXE_INC = \
+-    -I$(OBJECTS_DIR)
++    -I$(OBJECTS_DIR) \
++    -I$(LIB_SRC)/renumber/renumberMethods/renumberMethod
+ 
+ LIB_LIBS = \
+     $(FOAM_LIBBIN)/libOSspecific.o \
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.C b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.C
+index 3387153e..296a7d41 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.C
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.C
+@@ -225,11 +225,48 @@ bool Foam::GAMGAgglomeration::continueAgglomerating
+ 
+ // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+ 
++Foam::word Foam::GAMGAgglomeration::coarseRenumberSetting
++(
++    const dictionary& controls
++)
++{
++    return controls.lookupOrDefault<word>("coarseRenumber", word::null);
++}
++
++
++void Foam::GAMGAgglomeration::checkCoarseRenumber
++(
++    const dictionary& controls
++) const
++{
++    const word requested(coarseRenumberSetting(controls));
++    if (requested != coarseRenumberSetting_)
++    {
++        FatalIOErrorInFunction(controls)
++            << "GAMG hierarchy already uses coarse renumbering "
++            << coarseRenumberSetting_ << ", requested " << requested << nl
++            << "Use the same settings for solvers sharing this hierarchy."
++            << exit(FatalIOError);
++    }
++}
++
++
+ Foam::GAMGAgglomeration::GAMGAgglomeration
+ (
+     const lduMesh& mesh,
+     const dictionary& controlDict
+ )
++:
++    GAMGAgglomeration(mesh, controlDict, false)
++{}
++
++
++Foam::GAMGAgglomeration::GAMGAgglomeration
++(
++    const lduMesh& mesh,
++    const dictionary& controlDict,
++    const bool supportsCoarseRenumber
++)
+ :
+     DemandDrivenMeshObject
+     <
+@@ -238,6 +275,20 @@ Foam::GAMGAgglomeration::GAMGAgglomeration
+         GAMGAgglomeration
+     >(mesh),
+ 
++    coarseRenumberSetting_
++    (
++        [&]()
++        {
++            const word method(coarseRenumberSetting(controlDict));
++            if (!supportsCoarseRenumber && controlDict.found("coarseRenumber"))
++            {
++                FatalIOErrorInFunction(controlDict)
++                    << "coarseRenumber requires a pair GAMG agglomerator"
++                    << exit(FatalIOError);
++            }
++            return method;
++        }()
++    ),
+     maxLevels_(50),
+ 
+     nCellsInCoarsestLevel_
+@@ -328,10 +379,13 @@ const Foam::GAMGAgglomeration& Foam::GAMGAgglomeration::New
+     }
+     else
+     {
+-        return mesh.thisDb().lookupObject<GAMGAgglomeration>
+-        (
+-            GAMGAgglomeration::typeName
+-        );
++        const GAMGAgglomeration& agglom =
++            mesh.thisDb().lookupObject<GAMGAgglomeration>
++            (
++                GAMGAgglomeration::typeName
++            );
++        agglom.checkCoarseRenumber(controlDict);
++        return agglom;
+     }
+ }
+ 
+@@ -382,10 +436,13 @@ const Foam::GAMGAgglomeration& Foam::GAMGAgglomeration::New
+     }
+     else
+     {
+-        return mesh.thisDb().lookupObject<GAMGAgglomeration>
+-        (
+-            GAMGAgglomeration::typeName
+-        );
++        const GAMGAgglomeration& agglom =
++            mesh.thisDb().lookupObject<GAMGAgglomeration>
++            (
++                GAMGAgglomeration::typeName
++            );
++        agglom.checkCoarseRenumber(controlDict);
++        return agglom;
+     }
+ }
+ 
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.H b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.H
+index 8764b235..82dc962c 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.H
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/GAMGAgglomeration/GAMGAgglomeration.H
+@@ -68,8 +68,17 @@ class GAMGAgglomeration
+         GAMGAgglomeration
+     >
+ {
++    //- Explicit runtime method used to build this hierarchy.
++    //  Empty for legacy configurations, independent of the renumber switch.
++    const word coarseRenumberSetting_;
++
++    static word coarseRenumberSetting(const dictionary&);
++
+ protected:
+ 
++    //- Construct for an agglomerator supporting explicit coarse renumbering.
++    GAMGAgglomeration(const lduMesh&, const dictionary&, const bool);
++
+     // Protected data
+ 
+         //- Max number of levels
+@@ -287,6 +296,10 @@ public:
+         GAMGAgglomeration(const GAMGAgglomeration&) = delete;
+ 
+ 
++    //- Reject reuse with a different coarse renumbering setting.
++    void checkCoarseRenumber(const dictionary&) const;
++
++
+     // Selectors
+ 
+         //- Return the selected geometric agglomerator
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomerate.C b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomerate.C
+index 23fd7e63..1521cdba 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomerate.C
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomerate.C
+@@ -25,6 +25,11 @@ License
+ 
+ #include "pairGAMGAgglomeration.H"
+ #include "lduAddressing.H"
++#include "renumberMethod.H"
++
++#include <memory>
++
++#include <algorithm>
+ 
+ // * * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * //
+ 
+@@ -43,6 +48,14 @@ void Foam::pairGAMGAgglomeration::agglomerate
+     label nPairLevels = 0;
+     label nCreatedLevels = 0;
+ 
++    std::unique_ptr<renumberMethod> renumberMethodPtr;
++    if (!coarseRenumber_.empty())
++    {
++        dictionary renumberDict;
++        renumberDict.add("method", coarseRenumber_);
++        renumberMethodPtr.reset(renumberMethod::New(renumberDict).ptr());
++    }
++
+     while (nCreatedLevels < maxLevels_ - 1)
+     {
+         label nCoarseCells = -1;
+@@ -51,7 +64,8 @@ void Foam::pairGAMGAgglomeration::agglomerate
+         (
+             nCoarseCells,
+             meshLevel(nCreatedLevels).lduAddr(),
+-            *faceWeightsPtr
++            *faceWeightsPtr,
++            renumberMethodPtr.get()
+         );
+ 
+         if (continueAgglomerating(finalAgglomPtr().size(), nCoarseCells))
+@@ -123,6 +137,18 @@ Foam::tmp<Foam::labelField> Foam::pairGAMGAgglomeration::agglomerate
+     const lduAddressing& fineMatrixAddressing,
+     const scalarField& faceWeights
+ )
++{
++    return agglomerate(nCoarseCells, fineMatrixAddressing, faceWeights, nullptr);
++}
++
++
++Foam::tmp<Foam::labelField> Foam::pairGAMGAgglomeration::agglomerate
++(
++    label& nCoarseCells,
++    const lduAddressing& fineMatrixAddressing,
++    const scalarField& faceWeights,
++    const renumberMethod* renumberMethodPtr
++)
+ {
+     const label nFineCells = fineMatrixAddressing.size();
+ 
+@@ -290,6 +316,79 @@ Foam::tmp<Foam::labelField> Foam::pairGAMGAgglomeration::agglomerate
+         nCoarseCells++;
+     }
+ 
++    if (renumberMethodPtr)
++    {
++        // Apply the selected new-to-old coarse-cell ordering before
++        // constructing coarse LDU addressing and restriction data.
++        labelList nCoarseNbrs(nCoarseCells, 0);
++        forAll(upperAddr, facei)
++        {
++            const label upper = coarseCellMap[upperAddr[facei]];
++            const label lower = coarseCellMap[lowerAddr[facei]];
++            if (upper != lower)
++            {
++                nCoarseNbrs[upper]++;
++                nCoarseNbrs[lower]++;
++            }
++        }
++
++        labelListList coarseCellCells(nCoarseCells);
++        forAll(coarseCellCells, celli)
++        {
++            coarseCellCells[celli].setSize(nCoarseNbrs[celli]);
++        }
++        nCoarseNbrs = 0;
++
++        forAll(upperAddr, facei)
++        {
++            const label upper = coarseCellMap[upperAddr[facei]];
++            const label lower = coarseCellMap[lowerAddr[facei]];
++            if (upper != lower)
++            {
++                coarseCellCells[upper][nCoarseNbrs[upper]++] = lower;
++                coarseCellCells[lower][nCoarseNbrs[lower]++] = upper;
++            }
++        }
++
++        // Several fine faces may cross the same aggregate interface.
++        // Match the simple graph represented by coarse LDU addressing.
++        forAll(coarseCellCells, celli)
++        {
++            labelList& nbrs = coarseCellCells[celli];
++            if (nbrs.size() > 1)
++            {
++                Foam::sort(nbrs);
++                nbrs.setSize
++                (
++                    std::unique(nbrs.begin(), nbrs.end()) - nbrs.begin()
++                );
++            }
++        }
++
++        const labelList newToOld(renumberMethodPtr->renumber(coarseCellCells));
++        if (newToOld.size() != nCoarseCells)
++        {
++            FatalErrorInFunction
++                << "Coarse renumbering returned " << newToOld.size()
++                << " indices for " << nCoarseCells << " cells"
++                << exit(FatalError);
++        }
++        for (const label oldCelli : newToOld)
++        {
++            if (oldCelli < 0 || oldCelli >= nCoarseCells)
++            {
++                FatalErrorInFunction
++                    << "Invalid coarse-cell index " << oldCelli
++                    << " in renumbering of " << nCoarseCells << " cells"
++                    << exit(FatalError);
++            }
++        }
++
++        // invert() rejects duplicate entries in all build modes.
++        const labelList oldToNew(invert(nCoarseCells, newToOld));
++        coarseCellMap = UIndirectList<label>(oldToNew, coarseCellMap)();
++    }
++
+     // Reverse the map ordering for the next level
+     // to improve the next level of agglomeration
+     forward_ = !forward_;
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.C b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.C
+index 804435f7..5730f7c2 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.C
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.C
+@@ -42,8 +42,9 @@ Foam::pairGAMGAgglomeration::pairGAMGAgglomeration
+     const dictionary& controlDict
+ )
+ :
+-    GAMGAgglomeration(mesh, controlDict),
+-    mergeLevels_(controlDict.lookupOrDefault<label>("mergeLevels", 1))
++    GAMGAgglomeration(mesh, controlDict, true),
++    mergeLevels_(controlDict.lookupOrDefault<label>("mergeLevels", 1)),
++    coarseRenumber_(controlDict.lookupOrDefault<word>("coarseRenumber", word::null))
+ {}
+ 
+ 
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.H b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.H
+index 8912d59d..33295b8c 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.H
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGAgglomerations/pairGAMGAgglomeration/pairGAMGAgglomeration.H
+@@ -25,7 +25,8 @@ Class
+     Foam::pairGAMGAgglomeration
+ 
+ Description
+-    Agglomerate using the pair algorithm.
++    Agglomerate using the pair algorithm. Coarse-cell renumbering is selected
++    only when the 'coarseRenumber' GAMG dictionary entry is present.
+ 
+ SourceFiles
+     pairGAMGAgglomeration.C
+@@ -38,6 +39,11 @@ SourceFiles
+ 
+ #include "GAMGAgglomeration.H"
+ 
++namespace Foam
++{
++class renumberMethod;
++}
++
+ // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+ 
+ namespace Foam
+@@ -56,6 +62,9 @@ class pairGAMGAgglomeration
+         //- Number of levels to merge, 1 = don't merge, 2 = merge pairs etc.
+         label mergeLevels_;
+ 
++        //- Renumbering method for each newly constructed coarse level
++        word coarseRenumber_;
++
+         //- Direction of cell loop for the current level
+         static bool forward_;
+ 
+@@ -98,6 +107,15 @@ public:
+             const scalarField& faceWeights
+         );
+ 
++        //- Calculate and return agglomeration
++        static tmp<labelField> agglomerate
++        (
++            label& nCoarseCells,
++            const lduAddressing& fineMatrixAddressing,
++            const scalarField& faceWeights,
++            const renumberMethod* renumberMethodPtr
++        );
++
+ 
+     // Member Operators
+ 
+diff --git a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGSolver.C b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGSolver.C
+index 56f06cbd..65a19f04 100644
+--- a/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGSolver.C
++++ b/src/OpenFOAM/matrices/lduMatrix/solvers/GAMG/GAMGSolver.C
+@@ -293,6 +293,7 @@ Foam::GAMGSolver::~GAMGSolver()
+ void Foam::GAMGSolver::readControls()
+ {
+     lduMatrix::solver::readControls();
++    agglomeration_.checkCoarseRenumber(controlDict_);
+ 
+     controlDict_.readIfPresent("cacheAgglomeration", cacheAgglomeration_);
+     controlDict_.readIfPresent("nPreSweeps", nPreSweeps_);
+diff --git a/src/OpenFOAM/meshes/renumberMethod/renumberMethodSelection.C b/src/OpenFOAM/meshes/renumberMethod/renumberMethodSelection.C
+new file mode 100644
+index 00000000..90a2fe19
+--- /dev/null
++++ b/src/OpenFOAM/meshes/renumberMethod/renumberMethodSelection.C
+@@ -0,0 +1,87 @@
++/*---------------------------------------------------------------------------*\
++  =========                 |
++  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
++   \\    /   O peration     |
++    \\  /    A nd           | www.openfoam.org
++     \\/     M anipulation  |
++-------------------------------------------------------------------------------
++License
++    This file is part of OpenFOAM.
++
++    OpenFOAM is free software: you can redistribute it and/or modify it
++    under the terms of the GNU General Public License as published by
++    the Free Software Foundation, either version 3 of the License, or
++    (at your option) any later version.
++
++    OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
++    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++    FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
++    for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
++\*---------------------------------------------------------------------------*/
++
++#include "renumberMethod.H"
++#include "dlLibraryTable.H"
++
++namespace Foam
++{
++    defineTypeNameAndDebug(renumberMethod, 0);
++    defineRunTimeSelectionTable(renumberMethod, dictionary);
++}
++
++
++Foam::autoPtr<Foam::renumberMethod> Foam::renumberMethod::New
++(
++    const dictionary& renumberDict
++)
++{
++    // Load standard methods on demand: libOpenFOAM must not link back to
++    // librenumberMethods. Additional methods can be supplied through 'libs'.
++    libs.open("librenumberMethods.so", false);
++    libs.open(renumberDict, "libs");
++
++    const word methodType(renumberDict.lookup("method"));
++    if
++    (
++        !dictionaryConstructorTablePtr_
++     || dictionaryConstructorTablePtr_->empty()
++    )
++    {
++        FatalIOErrorInFunction(renumberDict)
++            << "No renumberMethods are registered while selecting "
++            << methodType << ". Check that librenumberMethods can be loaded."
++            << exit(FatalIOError);
++    }
++
++    dictionaryConstructorTable::iterator cstrIter =
++        dictionaryConstructorTablePtr_->find(methodType);
++
++    if (cstrIter == dictionaryConstructorTablePtr_->end())
++    {
++        FatalErrorInFunction
++            << "Unknown renumberMethod " << methodType << nl << nl
++            << "Valid renumberMethods are : " << endl
++            << dictionaryConstructorTablePtr_->sortedToc()
++            << exit(FatalError);
++    }
++
++    return autoPtr<renumberMethod>(cstrIter()(renumberDict));
++}
++
++
++Foam::labelList Foam::renumberMethod::renumber
++(
++    const labelListList&
++) const
++{
++    FatalErrorInFunction
++        << "renumberMethod " << type()
++        << " requires data unavailable for graph-only GAMG coarse-level "
++        << "renumbering" << exit(FatalError);
++    return labelList();
++}
++
++
++// ************************************************************************* //
+diff --git a/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.C b/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.C
+index 350598a4..17c260d9 100644
+--- a/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.C
++++ b/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.C
+@@ -87,6 +87,15 @@ Foam::labelList Foam::CuthillMcKeeRenumber::renumber
+ }
+ 
+ 
++Foam::labelList Foam::CuthillMcKeeRenumber::renumber
++(
++    const labelListList& cellCells
++) const
++{
++    return renumber(cellCells, pointField());
++}
++
++
+ Foam::labelList Foam::CuthillMcKeeRenumber::renumber
+ (
+     const labelList& cellCells,
+diff --git a/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.H b/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.H
+index 32834ff4..ffd6766c 100644
+--- a/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.H
++++ b/src/renumber/renumberMethods/CuthillMcKeeRenumber/CuthillMcKeeRenumber.H
+@@ -105,6 +105,9 @@ public:
+             const pointField& cc
+         ) const;
+ 
++        //- Return a new-to-old ordering from graph connectivity alone
++        virtual labelList renumber(const labelListList& cellCells) const;
++
+         //- Return the order in which cells need to be visited, i.e.
+         //  from ordered back to original cell label.
+         //  The connectivity is equal to mesh.cellCells() except
+diff --git a/src/renumber/renumberMethods/renumberMethod/renumberMethod.C b/src/renumber/renumberMethods/renumberMethod/renumberMethod.C
+index 373e1970..cfdfced7 100644
+--- a/src/renumber/renumberMethods/renumberMethod/renumberMethod.C
++++ b/src/renumber/renumberMethods/renumberMethod/renumberMethod.C
+@@ -28,49 +28,9 @@ InClass
+ 
+ #include "renumberMethod.H"
+ #include "decompositionMethod.H"
+-#include "dlLibraryTable.H"
+ 
+-// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
+-
+-namespace Foam
+-{
+-    defineTypeNameAndDebug(renumberMethod, 0);
+-    defineRunTimeSelectionTable(renumberMethod, dictionary);
+-}
+-
+-// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+-
+-Foam::autoPtr<Foam::renumberMethod> Foam::renumberMethod::New
+-(
+-    const dictionary& renumberDict
+-)
+-{
+-    const word methodType(renumberDict.lookup("method"));
+-
+-    Info<< "Selecting renumberMethod " << methodType << endl;
+-
+-    libs.open
+-    (
+-        renumberDict,
+-        "libs",
+-        dictionaryConstructorTablePtr_
+-    );
+-
+-    dictionaryConstructorTable::iterator cstrIter =
+-        dictionaryConstructorTablePtr_->find(methodType);
+-
+-    if (cstrIter == dictionaryConstructorTablePtr_->end())
+-    {
+-        FatalErrorInFunction
+-            << "Unknown renumberMethod "
+-            << methodType << nl << nl
+-            << "Valid renumberMethods are : " << endl
+-            << dictionaryConstructorTablePtr_->sortedToc()
+-            << exit(FatalError);
+-    }
+-
+-    return autoPtr<renumberMethod>(cstrIter()(renumberDict));
+-}
++// Runtime selection is implemented in libOpenFOAM so GAMG can use the
++// renumbering interface without a circular library dependency.
+ 
+ 
+ Foam::labelList Foam::renumberMethod::renumber
+diff --git a/src/renumber/renumberMethods/renumberMethod/renumberMethod.H b/src/renumber/renumberMethods/renumberMethod/renumberMethod.H
+index de2a8ad2..1d609206 100644
+--- a/src/renumber/renumberMethods/renumberMethod/renumberMethod.H
++++ b/src/renumber/renumberMethods/renumberMethod/renumberMethod.H
+@@ -155,6 +155,11 @@ public:
+         ) const = 0;
+ 
+ 
++        //- Return a new-to-old ordering from graph connectivity alone.
++        //  Methods requiring geometry should retain the default diagnostic.
++        virtual labelList renumber(const labelListList& cellCells) const;
++
++
+     // Member Operators
+ 
+         //- Disallow default bitwise assignment
