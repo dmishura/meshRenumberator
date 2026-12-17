@@ -7,15 +7,14 @@ index 863d3d21..8efbc5b5 100644
  randomRenumber/randomRenumber.C
  CuthillMcKeeRenumber/CuthillMcKeeRenumber.C
 +ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
- 
+
  springRenumber/springRenumber.C
  structuredRenumber/structuredRenumber.C
 diff --git a/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
 new file mode 100644
-index 00000000..484cd32a
 --- /dev/null
 +++ b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
-@@ -0,0 +1,316 @@
+@@ -0,0 +1,333 @@
 +/*---------------------------------------------------------------------------*\
 +  =========                 |
 +  \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
@@ -44,6 +43,7 @@ index 00000000..484cd32a
 +#include "ownerDegreeClusteringRenumber.H"
 +#include "addToRunTimeSelectionTable.H"
 +#include "error.H"
++#include "IOstreams.H"
 +
 +#include <algorithm>
 +#include <array>
@@ -57,7 +57,7 @@ index 00000000..484cd32a
 +{
 +
 +template<class CellCells>
-+labelList odcRenumber(const CellCells& cellCells)
++labelList odcRenumber(const CellCells& cellCells, const label candidateBudget)
 +{
 +    const label nCells = cellCells.size();
 +    if (!nCells)
@@ -177,10 +177,11 @@ index 00000000..484cd32a
 +    bool havePrevious = false;
 +    std::vector<unsigned char> assigned(nCells, 0);
 +
-+    // A compact ordered queue holds at most the first eight not-yet-selected
++    // A compact ordered queue holds at most the first K not-yet-selected
 +    // cells from the current BFS layer. Cells are consumed directly from
 +    // bfsOrder, so already assigned cells are never rescanned.
-+    std::array<label, 8> candidates{};
++    std::vector<label> candidates;
++    candidates.reserve(candidateBudget);
 +    label candidateCount = 0;
 +
 +    while (assignedCount < nCells)
@@ -198,7 +199,7 @@ index 00000000..484cd32a
 +
 +        while
 +        (
-+            candidateCount < 8
++            candidateCount < candidateBudget
 +         && nextBfs < nCells
 +         && layer[bfsOrder[nextBfs]] == currentLayer
 +        )
@@ -217,7 +218,7 @@ index 00000000..484cd32a
 +
 +        label bestIndex = 0;
 +        label bestDifference = std::numeric_limits<label>::max();
-+        std::array<label, 8> ownerDegrees{};
++        std::vector<label> ownerDegrees(candidateCount);
 +
 +        for (label candidatei = 0; candidatei < candidateCount; ++candidatei)
 +        {
@@ -268,7 +269,7 @@ index 00000000..484cd32a
 +        while
 +        (
 +            assignedCount < nCells
-+         && candidateCount < 8
++         && candidateCount < candidateBudget
 +         && nextBfs < nCells
 +         && layer[bfsOrder[nextBfs]] == currentLayer
 +        )
@@ -299,8 +300,23 @@ index 00000000..484cd32a
 +    const dictionary& dict
 +)
 +:
-+    renumberMethod(dict)
-+{}
++    renumberMethod(dict),
++    candidateBudget_
++    (
++        dict.found("odcCoeffs")
++      ? dict.subDict("odcCoeffs").getOrDefault<label>("K", 16)
++      : 16
++    )
++{
++    if (candidateBudget_ <= 0)
++    {
++        FatalIOErrorInFunction(dict)
++            << "odcCoeffs.K must be a positive label, got "
++            << candidateBudget_ << exit(FatalIOError);
++    }
++
++    Info<< "ODC candidate budget K=" << candidateBudget_ << endl;
++}
 +
 +
 +labelList ownerDegreeClusteringRenumber::renumber(const polyMesh& mesh) const
@@ -316,7 +332,7 @@ index 00000000..484cd32a
 +    const CompactListList<label>& cellCells
 +) const
 +{
-+    return odcRenumber(cellCells);
++    return odcRenumber(cellCells, candidateBudget_);
 +}
 +
 +
@@ -325,19 +341,19 @@ index 00000000..484cd32a
 +    const labelListList& cellCells
 +) const
 +{
-+    return odcRenumber(cellCells);
++    return odcRenumber(cellCells, candidateBudget_);
 +}
 +
 +
 +} // End namespace Foam
 +
 +// ************************************************************************* //
+
 diff --git a/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H
 new file mode 100644
-index 00000000..43c80cc6
 --- /dev/null
 +++ b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,95 @@
 +/*---------------------------------------------------------------------------*\
 +  =========                 |
 +  \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
@@ -368,7 +384,7 @@ index 00000000..43c80cc6
 +    BFS-based owner-degree clustering renumbering (odc).
 +
 +    Builds a Cuthill-McKee-style BFS ordering rooted at a peripheral cell,
-+    then selects among the first eight remaining cells in each BFS layer the
++    then selects among the first K remaining cells in each BFS layer the
 +    cell whose owner degree is closest to that of the preceding row. The cell
 +    graph is required to be connected.
 +
@@ -389,6 +405,11 @@ index 00000000..43c80cc6
 +:
 +    public renumberMethod
 +{
++private:
++
++    //- Number of candidates considered within each BFS layer
++    const label candidateBudget_;
++
 +public:
 +
 +    //- Runtime type information
@@ -428,3 +449,102 @@ index 00000000..43c80cc6
 +#endif
 +
 +// ************************************************************************* //
+
+diff --git a/doc/Guides/ODC-candidate-budget.md b/doc/Guides/ODC-candidate-budget.md
+new file mode 100644
+--- /dev/null
++++ b/doc/Guides/ODC-candidate-budget.md
+@@ -0,0 +1,10 @@
++# ODC candidate budget
++
++ODC defaults to `K=16`; this intentionally changes the earlier patch default of `K=8`. Set the budget in the renumber dictionary:
++
++```foam
++method odc;
++odcCoeffs { K 32; }
++```
++
++For OpenCFD v2606, `renumberMesh -renumber-method odc -odc-k 64 -overwrite` selects K=64. `-odc-k` overrides `odcCoeffs.K` in the dictionary supplied to ODC and is rejected with any other method. Missing K uses 16. K must be positive. The selected effective K is printed during ODC construction.
+
+
+
+--- a/applications/utilities/mesh/manipulation/renumberMesh/renumberMesh.C
++++ b/applications/utilities/mesh/manipulation/renumberMesh/renumberMesh.C
+@@ -856,6 +856,13 @@
+
+     argList::addOption
+     (
++        "odc-k",
++        "K",
++        "Set ODC candidate budget (requires method odc)"
++    );
++
++    argList::addOption
++    (
+         "renumber-method",
+         "name",
+         "Specify renumber method (default: CuthillMcKee) without dictionary"
+@@ -1013,6 +1020,30 @@
+
+             renumberDict = IOdictionary::readContents(dictIO);
+
++            if (args.found("odc-k"))
++            {
++                label odcK = -1;
++                args.readIfPresent("odc-k", odcK);
++                const word selectedMethod = renumberDict.get<word>("method");
++                if (selectedMethod != "odc")
++                {
++                    FatalErrorInFunction
++                        << "-odc-k can only be used with renumber method odc; "
++                        << "selected method is " << selectedMethod
++                        << exit(FatalError);
++                }
++                if (odcK <= 0)
++                {
++                    FatalErrorInFunction << "-odc-k must be positive, got "
++                        << odcK << exit(FatalError);
++                }
++                if (!renumberDict.found("odcCoeffs"))
++                {
++                    renumberDict.add("odcCoeffs", dictionary());
++                }
++                renumberDict.subDict("odcCoeffs").set("K", odcK);
++            }
++
+             renumberPtr = renumberMethod::New(renumberDict);
+
+             // This options are likely orthogonal to -decompose mode
+@@ -1072,6 +1103,32 @@
+
+                 Info<< "Specified renumber coefficients:" << nl
+                     << renumberDict << nl;
++            }
++
++            if (args.found("odc-k"))
++            {
++                label odcK = -1;
++                args.readIfPresent("odc-k", odcK);
++                const word selectedMethod = renumberMethodName.empty()
++                  ? renumberDict.getOrDefault<word>("method", word::null)
++                  : renumberMethodName;
++                if (selectedMethod != "odc")
++                {
++                    FatalErrorInFunction
++                        << "-odc-k can only be used with renumber method odc; "
++                        << "selected method is " << selectedMethod
++                        << exit(FatalError);
++                }
++                if (odcK <= 0)
++                {
++                    FatalErrorInFunction << "-odc-k must be positive, got "
++                        << odcK << exit(FatalError);
++                }
++                if (!renumberDict.found("odcCoeffs"))
++                {
++                    renumberDict.add("odcCoeffs", dictionary());
++                }
++                renumberDict.subDict("odcCoeffs").set("K", odcK);
+             }
+
+             if (!renumberMethodName.empty())

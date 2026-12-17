@@ -1,0 +1,461 @@
+diff --git a/src/renumber/renumberMethods/Make/files b/src/renumber/renumberMethods/Make/files
+index c0a6685..24959d1 100644
+--- a/src/renumber/renumberMethods/Make/files
++++ b/src/renumber/renumberMethods/Make/files
+@@ -1,6 +1,7 @@
+ renumberMethod/renumberMethod.C
+ manualRenumber/manualRenumber.C
+ CuthillMcKeeRenumber/CuthillMcKeeRenumber.C
++ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
+ randomRenumber/randomRenumber.C
+ springRenumber/springRenumber.C
+ structuredRenumber/structuredRenumber.C
+diff --git a/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
+new file mode 100644
+--- /dev/null
++++ b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.C
+@@ -0,0 +1,326 @@
++/*---------------------------------------------------------------------------*\
++  =========                 |
++  \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
++   \    /   O peration     | openfoam.org
++    \  /    A nd           |
++     \/     M anipulation  |
++-------------------------------------------------------------------------------
++License
++    This file is part of OpenFOAM.
++
++    OpenFOAM is free software: you can redistribute it and/or modify it
++    under the terms of the GNU General Public License as published by the
++    Free Software Foundation, either version 3 of the License, or (at your
++    option) any later version.
++
++    OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
++    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++    FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
++    for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
++
++\*---------------------------------------------------------------------------*/
++
++#include "ownerDegreeClusteringRenumber.H"
++#include "addToRunTimeSelectionTable.H"
++#include "error.H"
++#include "IOstreams.H"
++
++#include <algorithm>
++#include <array>
++#include <cstdlib>
++#include <limits>
++#include <vector>
++
++namespace Foam
++{
++namespace
++{
++
++template<class CellCells>
++labelList odcRenumber(const CellCells& cellCells, const label candidateBudget)
++{
++    const label nCells = cellCells.size();
++    if (!nCells)
++    {
++        return labelList();
++    }
++
++    // Match BFS C adjacency ordering: lower-degree neighbours first, then
++    // original cell label as the deterministic tie-break.
++    std::vector<label> degree(nCells);
++    std::vector<label> offsets(nCells + 1, 0);
++
++    for (label celli = 0; celli < nCells; ++celli)
++    {
++        degree[celli] = cellCells[celli].size();
++        offsets[celli + 1] = offsets[celli] + degree[celli];
++    }
++
++    std::vector<label> adjacency(offsets.back());
++    for (label celli = 0; celli < nCells; ++celli)
++    {
++        const auto& neighbours = cellCells[celli];
++        std::copy
++        (
++            neighbours.begin(),
++            neighbours.end(),
++            adjacency.begin() + offsets[celli]
++        );
++        std::sort
++        (
++            adjacency.begin() + offsets[celli],
++            adjacency.begin() + offsets[celli + 1],
++            [&degree](const label a, const label b)
++            {
++                return degree[a] < degree[b]
++                    || (degree[a] == degree[b] && a < b);
++            }
++        );
++    }
++
++    const auto breadthFirst =
++    [&adjacency, &offsets, nCells]
++    (
++        const label root,
++        std::vector<label>& layer
++    )
++    {
++        std::vector<label> order;
++        order.reserve(nCells);
++        layer.assign(nCells, -1);
++        order.push_back(root);
++        layer[root] = 0;
++
++        for (std::size_t head = 0; head < order.size(); ++head)
++        {
++            const label celli = order[head];
++            for
++            (
++                label edgei = offsets[celli];
++                edgei < offsets[celli + 1];
++                ++edgei
++            )
++            {
++                const label neighbour = adjacency[edgei];
++                if (layer[neighbour] < 0)
++                {
++                    layer[neighbour] = layer[celli] + 1;
++                    order.push_back(neighbour);
++                }
++            }
++        }
++        return order;
++    };
++
++    // BFS C chooses the farthest cell from seed 42 % nCells, breaking ties
++    // by the smallest original cell label. Seed traversal storage is scoped
++    // so it is released before constructing the final BFS order.
++    label root = -1;
++    {
++        std::vector<label> seedLayer;
++        const std::vector<label> seedOrder =
++            breadthFirst(42 % nCells, seedLayer);
++        root = seedOrder.front();
++
++        for (const label celli : seedOrder)
++        {
++            if
++            (
++                seedLayer[celli] > seedLayer[root]
++             ||
++                (
++                    seedLayer[celli] == seedLayer[root]
++                 && celli < root
++                )
++            )
++            {
++                root = celli;
++            }
++        }
++    }
++
++    std::vector<label> layer;
++    const std::vector<label> bfsOrder = breadthFirst(root, layer);
++    if (bfsOrder.size() != static_cast<std::size_t>(nCells))
++    {
++        FatalErrorInFunction
++            << "The odc renumbering method requires a connected cell graph; "
++            << bfsOrder.size() << " of " << nCells << " cells are reachable."
++            << exit(FatalError);
++    }
++
++    labelList result(nCells);
++    label nextBfs = 0;
++    label currentLayer = layer[bfsOrder.front()];
++    label assignedCount = 0;
++    label previousOwnerDegree = 0;
++    bool havePrevious = false;
++    std::vector<unsigned char> assigned(nCells, 0);
++
++    // A compact ordered queue holds at most the first K not-yet-selected
++    // cells from the current BFS layer. Cells are consumed directly from
++    // bfsOrder, so already assigned cells are never rescanned.
++    std::vector<label> candidates;
++    candidates.reserve(candidateBudget);
++    label candidateCount = 0;
++
++    while (assignedCount < nCells)
++    {
++        if (candidateCount == 0)
++        {
++            if (nextBfs >= nCells)
++            {
++                FatalErrorInFunction
++                    << "Fixed Frontier exhausted before all cells were assigned."
++                    << exit(FatalError);
++            }
++            currentLayer = layer[bfsOrder[nextBfs]];
++        }
++
++        while
++        (
++            candidateCount < candidateBudget
++         && nextBfs < nCells
++         && layer[bfsOrder[nextBfs]] == currentLayer
++        )
++        {
++            candidates[candidateCount] = bfsOrder[nextBfs];
++            ++candidateCount;
++            ++nextBfs;
++        }
++
++        if (candidateCount == 0)
++        {
++            FatalErrorInFunction
++                << "Fixed Frontier has no eligible candidate in BFS layer "
++                << currentLayer << exit(FatalError);
++        }
++
++        label bestIndex = 0;
++        label bestDifference = std::numeric_limits<label>::max();
++        std::vector<label> ownerDegrees(candidateCount);
++
++        for (label candidatei = 0; candidatei < candidateCount; ++candidatei)
++        {
++            const label celli = candidates[candidatei];
++            label ownerDegree = 0;
++
++            for
++            (
++                label edgei = offsets[celli];
++                edgei < offsets[celli + 1];
++                ++edgei
++            )
++            {
++                const label neighbour = adjacency[edgei];
++                if (!assigned[neighbour]) ++ownerDegree;
++            }
++
++            ownerDegrees[candidatei] = ownerDegree;
++            const label difference = havePrevious
++                ? std::abs(ownerDegree - previousOwnerDegree)
++                : 0;
++
++            // Strict comparison preserves the first candidate on ties; the
++            // queue is maintained in BFS C rank order.
++            if (difference < bestDifference)
++            {
++                bestIndex = candidatei;
++                bestDifference = difference;
++            }
++        }
++
++        const label best = candidates[bestIndex];
++        previousOwnerDegree = ownerDegrees[bestIndex];
++        havePrevious = true;
++        result[assignedCount] = best;
++        ++assignedCount;
++        assigned[best] = 1;
++
++        // Remove only the selected entry; the other candidates retain their
++        // relative BFS C order. Refill from the unconsumed portion of this
++        // layer before considering the next layer.
++        for (label i = bestIndex; i + 1 < candidateCount; ++i)
++        {
++            candidates[i] = candidates[i + 1];
++        }
++        --candidateCount;
++
++        while
++        (
++            assignedCount < nCells
++         && candidateCount < candidateBudget
++         && nextBfs < nCells
++         && layer[bfsOrder[nextBfs]] == currentLayer
++        )
++        {
++            candidates[candidateCount] = bfsOrder[nextBfs];
++            ++candidateCount;
++            ++nextBfs;
++        }
++    }
++
++    return result;
++}
++
++} // End anonymous namespace
++
++
++defineTypeNameAndDebug(ownerDegreeClusteringRenumber, 0);
++addToRunTimeSelectionTable
++(
++    renumberMethod,
++    ownerDegreeClusteringRenumber,
++    dictionary
++);
++
++
++ownerDegreeClusteringRenumber::ownerDegreeClusteringRenumber
++(
++    const dictionary& dict
++)
++:
++    renumberMethod(dict),
++    candidateBudget_
++    (
++        dict.found("odcCoeffs")
++      ? dict.subDict("odcCoeffs").lookupOrDefault<label>("K", 16)
++      : 16
++    )
++{
++    if (candidateBudget_ <= 0)
++    {
++        FatalIOErrorInFunction(dict)
++            << "odcCoeffs.K must be a positive label, got "
++            << candidateBudget_ << exit(FatalIOError);
++    }
++
++    Info<< "ODC candidate budget K=" << candidateBudget_ << endl;
++}
++
++
++labelList ownerDegreeClusteringRenumber::renumber
++(
++    const labelListList& cellCells,
++    const pointField&
++) const
++{
++    return renumber(cellCells);
++}
++
++
++labelList ownerDegreeClusteringRenumber::renumber
++(
++    const labelListList& cellCells
++) const
++{
++    return odcRenumber(cellCells, candidateBudget_);
++}
++
++
++} // End namespace Foam
++
++// ************************************************************************* //
+
+diff --git a/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H
+new file mode 100644
+--- /dev/null
++++ b/src/renumber/renumberMethods/ownerDegreeClusteringRenumber/ownerDegreeClusteringRenumber.H
+@@ -0,0 +1,95 @@
++/*---------------------------------------------------------------------------*\
++  =========                 |
++  \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
++   \    /   O peration     |
++    \  /    A nd           | openfoam.org
++     \/     M anipulation  |
++-------------------------------------------------------------------------------
++License
++    This file is part of OpenFOAM.
++
++    OpenFOAM is free software: you can redistribute it and/or modify it
++    under the terms of the GNU General Public License as published by
++    the Free Software Foundation, either version 3 of the License, or
++    (at your option) any later version.
++
++    OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
++    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++    FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
++    for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with OpenFOAM.  If not, see <http://www.gnu.org/licenses/>.
++
++Class
++    Foam::ownerDegreeClusteringRenumber
++
++Description
++    BFS-based owner-degree clustering renumbering (odc).
++
++    Builds a Cuthill-McKee-style BFS ordering rooted at a peripheral cell,
++    then selects among the first K remaining cells in each BFS layer the
++    cell whose owner degree is closest to that of the preceding row. The cell
++    graph is required to be connected.
++
++SourceFiles
++    ownerDegreeClusteringRenumber.C
++
++\*---------------------------------------------------------------------------*/
++
++#ifndef Foam_ownerDegreeClusteringRenumber_H
++#define Foam_ownerDegreeClusteringRenumber_H
++
++#include "renumberMethod.H"
++
++namespace Foam
++{
++
++class ownerDegreeClusteringRenumber
++:
++    public renumberMethod
++{
++private:
++
++    //- Number of candidates considered within each BFS layer
++    const label candidateBudget_;
++
++public:
++
++    //- Runtime type information
++    TypeName("odc");
++
++
++    // Constructors
++
++        //- Construct from the renumber dictionary
++        explicit ownerDegreeClusteringRenumber(const dictionary& dict);
++
++
++    //- Destructor
++    virtual ~ownerDegreeClusteringRenumber() = default;
++
++
++    // Member Functions
++
++        using renumberMethod::renumber;
++
++        //- Renumber the connectivity provided by Foundation 13 renumberMesh.
++        //  ODC does not require the cell centres.
++        labelList renumber
++        (
++            const labelListList& cellCells,
++            const pointField&
++        ) const override;
++
++        //- Graph-only overload. Also overrides the virtual function when
++        //  built with the optional GAMG runtime renumbering patch.
++        labelList renumber(const labelListList& cellCells) const;
++};
++
++
++} // End namespace Foam
++
++#endif
++
++// ************************************************************************* //
+
+diff --git a/doc/Guides/ODC-candidate-budget.md b/doc/Guides/ODC-candidate-budget.md
+new file mode 100644
+--- /dev/null
++++ b/doc/Guides/ODC-candidate-budget.md
+@@ -0,0 +1,10 @@
++# ODC candidate budget
++
++ODC defaults to `K=16`; this intentionally changes the earlier patch default of `K=8`. Set the budget in the renumber dictionary:
++
++```foam
++method odc;
++odcCoeffs { K 32; }
++```
++
++For OpenCFD v2606, `renumberMesh -renumber-method odc -odc-k 64 -overwrite` selects K=64. `-odc-k` overrides `odcCoeffs.K` in the dictionary supplied to ODC and is rejected with any other method. Missing K uses 16. K must be positive. The selected effective K is printed during ODC construction.
+
